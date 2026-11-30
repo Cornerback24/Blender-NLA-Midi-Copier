@@ -41,7 +41,11 @@ class MidiFileSelector(bpy.types.Operator):
 def draw_common_midi_settings(parent_layout, context, midi_data_type: int):
     midi_data_property = midi_data.get_midi_data_property(midi_data_type, context)
     col = parent_layout.column(align=True)
-    col.prop(midi_data_property, "middle_c_note")
+
+    row = col.row()
+    draw_property_on_split_row(row, midi_data_property, i18n.get_label(i18n.MIDDLE_C), "middle_c_note")
+    row = col.row()
+    draw_property_on_split_row(row, midi_data_property, i18n.get_label(i18n.ACCIDENTALS), "note_accidentals", expand=True, clear_prop_text=False)
     col.separator()
     draw_tempo_settings(col, midi_data_property.tempo_settings)
 
@@ -316,7 +320,7 @@ def draw_midi_file_selections(parent_layout, midi_data_property, midi_data_type:
 
 
 def draw_property_on_split_row(parent_layout, data, label, prop, second_prop=None, split_factor=0.2,
-                               second_property_split_factor=0.7):
+                               second_property_split_factor=0.7, expand=False, clear_prop_text=True):
     """
     UILayout.prop() draws [label: property]. It doesn't visually line up in a list if using a split row to draw
     [label: property property]. This method can be used to draw both [label: property] and [label: property property]
@@ -329,16 +333,18 @@ def draw_property_on_split_row(parent_layout, data, label, prop, second_prop=Non
     :param second_prop: second property to place on the row (optional)
     :param split_factor: factor for UILayout.split() between label and property
     :param second_property_split_factor: factor for UILayout.split() if drawing two properties on the row
+    :param expand: if expand=True should be passed to the call for prop
+    :param clear_prop_text: if True, pass text="" to the call for prop (so that there is no duplicate label)
     :return:
     """
     left, right, row = split_row(parent_layout, split_factor)
     left.label(text=label)
     if second_prop is not None:
         left, right, row = split_row(right, second_property_split_factor)
-        left.prop(data, prop, text="")
+        left.prop(data, prop, text="" if clear_prop_text else None, expand=expand)
         right.prop(data, second_prop, text="")
     else:
-        right.prop(data, prop, text="")
+        right.prop(data, prop, text="" if clear_prop_text else None, expand=expand)
 
 
 def draw_scale_filter(parent_layout, data, filter_type_property: str, scale_property: str):

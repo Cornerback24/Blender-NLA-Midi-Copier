@@ -10,6 +10,8 @@ import bpy
 
 i18n_es = {
     i18n.ACCELERATION: None,
+    i18n.ACCIDENTALS: None,
+    i18n.ACCIDENTALS_DESCRIPTION: None,
     i18n.ACTION: None,
     i18n.ACTIONS: None,
     i18n.ACTIONS_MISSING_OBJECT_OR_ACTION: None,
@@ -161,6 +163,7 @@ i18n_es = {
     i18n.FILTER_TYPE: None,
     i18n.FIRST_FRAME: None,
     i18n.FIRST_FRAME_DESCRIPTION: None,
+    i18n.FLATS: None,
     i18n.FRAMES: None,
     i18n.FRAME_OFFSET: None,
     i18n.FRAME_OFFSET_WHEN_COPYING_STRIPS: None,
@@ -381,6 +384,7 @@ i18n_es = {
     i18n.SELECT_A_FILTER_PRESET: None,
     i18n.SELECT_MIDI_FILE_DESCRIPTION: None,
     i18n.SELECT_THE_ACTION_TO_RENAME: None,
+    i18n.SHARPS: None,
     i18n.SHOW_OTHER_TOOLS_PANEL: None,
     i18n.SHOW_OTHER_TOOLS_PANEL_IF_ENABLED: None,
     i18n.SINUSOIDAL: None,

@@ -42,13 +42,13 @@ def get_instruments(midi_data_property, context):
 
 
 def get_instrument_notes(instrument_property, context):
-    return midi_data.get_midi_data(MidiDataType.NLA, context).get_instrument_notes(instrument_property,
-                                                                                   LoadedMidiData.store_notes_list_one)
+    return midi_data.get_midi_data(MidiDataType.NLA, context).get_instrument_notes(
+        instrument_property, LoadedMidiData.store_notes_list_one, context)
 
 
 def get_bulk_copy_starting_note(bulk_copy_property, context):
     # enum property for the starting note for bulk copy
-    return midi_data.get_midi_data(MidiDataType.NLA, context).get_all_notes_list()
+    return midi_data.get_midi_data(MidiDataType.NLA, context).get_all_notes_list(context)
 
 
 def get_notes_for_copy_panel(midi_data_property, context):
@@ -59,9 +59,9 @@ def get_notes_for_copy_panel(midi_data_property, context):
         loaded_midi_data = midi_data.get_midi_data(MidiDataType.NLA, context)
         return loaded_midi_data.get_instrument_notes(
             loaded_midi_data.selected_instrument_for_copy_to_id(context),
-            LoadedMidiData.store_notes_list_two)
+            LoadedMidiData.store_notes_list_two, context)
     else:
-        return midi_data.get_midi_data(MidiDataType.NLA, context).get_all_notes_list()
+        return midi_data.get_midi_data(MidiDataType.NLA, context).get_all_notes_list(context)
 
 
 def on_id_type_updated(note_action_property, context):
@@ -399,6 +399,8 @@ def get_midi_file_name(self):
 
 
 middle_c_options = [("C3", "C3", "C3", 0), ("C4", "C4", "C4", 1), ("C5", "C5", "C5", 2)]
+note_accidentals_options = [("sharps", i18n.get_key(i18n.SHARPS), i18n.get_key(i18n.SHARPS), 0),
+                            ("flats", i18n.get_key(i18n.FLATS), i18n.get_key(i18n.FLATS), 1)]
 
 
 def on_track_updated(midi_property_group, context):
@@ -411,6 +413,11 @@ def on_track_updated(midi_property_group, context):
 
 def on_middle_c_updated(midi_property_group, context):
     midi_data.get_midi_data(midi_property_group.data_type, context).middle_c_id = midi_property_group.middle_c_note
+
+
+def on_note_accidentals_updated(midi_property_group, context):
+    midi_data.get_midi_data(midi_property_group.data_type, context).display_flats = \
+        midi_property_group.note_accidentals == "flats"
 
 
 def on_track_name_updated(track_property_group, context):
@@ -434,9 +441,26 @@ scale_filter_options = [("no_filter", i18n.get_key(i18n.NO_FILTER), i18n.get_key
                         ("in_scale", i18n.get_key(i18n.IN_SCALE), i18n.get_key(i18n.IN_SCALE_DESCRIPTION), 1),
                         ("not_in_scale", i18n.get_key(i18n.NOT_IN_SCALE), i18n.get_key(i18n.NOT_IN_SCALE_DESCRIPTION),
                          2)]
-scale_options = [("A", "A", "A", 9), ("A#", "A#", "A#", 10), ("B", "B", "B", 11), ("C", "C", "C", 0),
-                 ("C#", "C#", "C#", 1), ("D", "D", "D", 2), ("D#", "D#", "D#", 3), ("E", "E", "E", 4),
-                 ("F", "F", "F", 5), ("F#", "F#", "F#", 6), ("G", "G", "G", 7), ("G#", "G#", "G#", 8), ]
+
+
+def _scale_enum_items(note_names):
+    # Chromatic order starting at A. Identifiers stay sharp so saved values
+    # and SCALE_TO_PITCH_MAP do not change when the displayed accidental changes.
+    chromatic_from_a = [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+    return [(PitchUtils.SHARP_NOTE_NAMES[pitch], note_names[pitch], note_names[pitch], pitch)
+            for pitch in chromatic_from_a]
+
+
+scale_options_sharps = _scale_enum_items(PitchUtils.SHARP_NOTE_NAMES)
+scale_options_flats = _scale_enum_items(PitchUtils.FLAT_NOTE_NAMES)
+
+
+def get_scale_options(self, context):
+    if context is not None and midi_data.get_midi_data_property(self.data_type, context).note_accidentals == "flats":
+        return scale_options_flats
+    return scale_options_sharps
+
+
 copy_tools = [("copy_to_instrument", i18n.get_key(i18n.COPY_TO_INSTRUMENT), i18n.get_key(i18n.COPY_TO_INSTRUMENT), 0),
               ("copy_along_path", i18n.get_key(i18n.COPY_ALONG_PATH),
                i18n.get_key(i18n.COPY_ALONG_PATH_DESCRIPTION), 1),
@@ -449,6 +473,7 @@ copy_by_name_type = [("copy_by_note", i18n.get_key(i18n.COPY_BY_NOTE_NAME),
 
 
 class BulkCopyPropertyGroup(PropertyGroup):
+    data_type = MidiDataType.NLA
     quick_copy_tool: EnumProperty(name=i18n.get_key(i18n.QUICK_COPY_TOOL),
                                   description=i18n.get_key(i18n.QUICK_COPY_TOOL), items=copy_tools,
                                   default="copy_by_object_name")
@@ -468,7 +493,7 @@ class BulkCopyPropertyGroup(PropertyGroup):
                                            get_bulk_copy_starting_note)
     scale_filter_type: EnumProperty(items=scale_filter_options, name=i18n.get_key(i18n.FILTER_BY_SCALE),
                                     description=i18n.get_key(i18n.FILTER_BY_SCALE))
-    scale_filter_scale: EnumProperty(items=scale_options, name=i18n.get_key(i18n.SCALE),
+    scale_filter_scale: EnumProperty(items=get_scale_options, name=i18n.get_key(i18n.SCALE),
                                      description=i18n.get_key(i18n.MAJOR_SCALE))
     only_notes_in_selected_track: BoolProperty(name=i18n.get_key(i18n.ONLY_NOTES_IN_SELECTED_TRACK),
                                                description=i18n.get_key(i18n.ONLY_NOTES_IN_SELECTED_TRACK_DESCRIPTION),
@@ -547,6 +572,10 @@ class MidiPropertyBase:
     middle_c_note: EnumProperty(items=middle_c_options,
                                 name=i18n.get_key(i18n.MIDDLE_C), description=i18n.get_key(i18n.MIDDLE_C_DESCRIPTION),
                                 default="C4", update=on_middle_c_updated)
+    note_accidentals: EnumProperty(items=note_accidentals_options,
+                                   name=i18n.get_key(i18n.ACCIDENTALS),
+                                   description=i18n.get_key(i18n.ACCIDENTALS_DESCRIPTION),
+                                   default="sharps", update=on_note_accidentals_updated)
     tempo_settings: PointerProperty(type=TempoPropertyGroup)
     midi_track_properties: CollectionProperty(type=MidiTrackProperty, name=i18n.get_key(i18n.DISPLAYED_TRACK_NAMES))
     midi_track_property_index: IntProperty()

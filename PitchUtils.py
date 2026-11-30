@@ -1,8 +1,10 @@
 from .i18n import i18n
 
+SHARP_NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+FLAT_NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 
-def pitch_dictionary(lowest_octave: int):
-    note_names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+def pitch_dictionary(lowest_octave: int, note_names):
     dictionary = {}
     for i in range(0, 128):
         octave_number = int(i / 12) + lowest_octave
@@ -11,9 +13,15 @@ def pitch_dictionary(lowest_octave: int):
     return dictionary
 
 
-C3_MIDDLE_PITCH_TO_DISPLAY = pitch_dictionary(-2)
-C4_MIDDLE_PITCH_TO_DISPLAY = pitch_dictionary(-1)
-C5_MIDDLE_PITCH_TO_DISPLAY = pitch_dictionary(0)
+def _pitch_display_dictionaries():
+    dictionaries = {}
+    for middle_c, lowest_octave in (("C3", -2), ("C4", -1), ("C5", 0)):
+        dictionaries[(middle_c, False)] = pitch_dictionary(lowest_octave, SHARP_NOTE_NAMES)
+        dictionaries[(middle_c, True)] = pitch_dictionary(lowest_octave, FLAT_NOTE_NAMES)
+    return dictionaries
+
+
+PITCH_DISPLAY = _pitch_display_dictionaries()
 
 PITCHES_IN_MAJOR_SCALE = {0, 2, 4, 5, 7, 9, 11}  # pitches in a major scale (where 0 is tonic)
 
@@ -21,17 +29,13 @@ SCALE_TO_PITCH_MAP = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6,
                       "B": 11}
 
 
-def note_display_from_pitch(pitch: int, middle_c_note: str) -> str:
-    if middle_c_note == "C3":
-        return C3_MIDDLE_PITCH_TO_DISPLAY[pitch]
-    elif middle_c_note == "C5":
-        return C5_MIDDLE_PITCH_TO_DISPLAY[pitch]
-    else:
-        return C4_MIDDLE_PITCH_TO_DISPLAY[pitch]
+def note_display_from_pitch(pitch: int, middle_c_note: str, use_flats: bool = False) -> str:
+    dictionary = PITCH_DISPLAY.get((middle_c_note, use_flats), PITCH_DISPLAY[("C4", use_flats)])
+    return dictionary[pitch]
 
 
-def note_description_from_pitch(pitch: int, middle_c_note: str) -> str:
-    return i18n.concat(note_display_from_pitch(pitch, middle_c_note),
+def note_description_from_pitch(pitch: int, middle_c_note: str, use_flats: bool = False) -> str:
+    return i18n.concat(note_display_from_pitch(pitch, middle_c_note, use_flats),
                        i18n.parenthetical(i18n.concat(i18n.get_text(i18n.MIDI_NOTE), str(pitch))))
 
 
