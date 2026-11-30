@@ -21,7 +21,7 @@ class GraphEditorNoteFilterGroup(PropertyGroup, NoteFilterGroupPropertyBase):
 
 
 def get_all_notes(keyframe_generation_property, context):
-    return midi_data.get_midi_data(MidiDataType.GRAPH_EDITOR, context).get_all_notes_list()
+    return midi_data.get_midi_data(MidiDataType.GRAPH_EDITOR, context).get_all_notes_list(context)
 
 
 def get_continuous_controllers(keyframe_generation_property, context):
@@ -154,12 +154,13 @@ class GraphEditorKeyframeGenerationProperty(PropertyGroup):
     scale_filter_type: EnumProperty(items=MidiPropertiesModule.scale_filter_options,
                                     name=i18n.get_key(i18n.FILTER_BY_SCALE),
                                     description=i18n.get_key(i18n.FILTER_BY_SCALE))
-    scale_filter_scale: EnumProperty(items=MidiPropertiesModule.scale_options, name=i18n.get_key(i18n.SCALE),
+    scale_filter_scale: EnumProperty(items=MidiPropertiesModule.get_scale_options, name=i18n.get_key(i18n.SCALE),
                                      description=i18n.get_key(i18n.MAJOR_SCALE))
     only_notes_in_selected_track: BoolProperty(name=i18n.get_key(i18n.ONLY_NOTES_IN_SELECTED_TRACK),
                                                description=i18n.get_key(
                                                    i18n.ONLY_KEYFRAME_NOTES_IN_SELECTED_TRACK_DESCRIPTION),
                                                default=False)
+    data_type = MidiDataType.GRAPH_EDITOR
 
 
 class GraphEditorNoteActionProperty(PropertyGroup, NoteActionPropertyBase):

@@ -333,13 +333,13 @@ class NoteActionCopier:
             return
         track_name = self.note_action_track_name
         if track_name is None or len(track_name) == 0:
+            loaded_midi_data = midi_data.get_midi_data(MidiDataType.NLA, context)
+            middle_c_id = loaded_midi_data.get_middle_c_id(self.context)
+            use_flats = loaded_midi_data.get_display_flats(self.context)
             track_name = self.instrument_track_name if self.instrument_track_name else \
                 PitchUtils.note_display_from_pitch(
-                    PitchUtils.note_pitch_from_id(note_id),
-                    midi_data.get_midi_data(MidiDataType.NLA, context).get_middle_c_id(
-                        self.context)) + " - " + midi_data.get_midi_data(MidiDataType.NLA,
-                                                                         context).get_displayed_track_name(
-                    track_id)
+                    PitchUtils.note_pitch_from_id(note_id), middle_c_id, use_flats) + " - " + \
+                loaded_midi_data.get_displayed_track_name(track_id)
         notes = midi_data.MidiDataUtil.get_notes(track_id, midi_data.get_midi_data(MidiDataType.NLA, context))
 
         self.copy_notes(notes, track_name, note_id, context)

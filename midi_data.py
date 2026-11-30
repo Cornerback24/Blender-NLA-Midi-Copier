@@ -224,10 +224,11 @@ class LoadedMidiData:
         self.cc_data_list_dict = {}
         self.current_midi_filename = None  # name of the loaded midi file
         self.middle_c_id = None  # note id being used for middle c
-        self.middle_c_on_last_tracks_update = None  # value of the middle_c_id property when the tracks were updated
-        # last
-        self.middle_c_on_last_all_notes_update = None  # value of the middle_c_id property when the list of all notes
-        # updated last
+        self.display_flats = None  # whether note names are displayed with flats instead of sharps
+        # (middle c, display flats) when the tracks were updated last
+        self.note_display_on_last_tracks_update = None
+        # (middle c, display flats) when the list of all notes was updated last
+        self.note_display_on_last_all_notes_update = None
         self.get_midi_data_property_from_scene = get_midi_data_property_from_scene
         self.ms_per_tick = None  # ms per tick, used if not using file tempo
         self.use_file_tempo = True  # whether to use the file tempo or the tempo property
@@ -303,15 +304,17 @@ class LoadedMidiData:
         self.notes_list_dict = {}
         tracks = []
         self.track_list = []
-        self.middle_c_on_last_tracks_update = self.get_middle_c_id(context=context, scene=scene)
+        middle_c_id, use_flats = self.__note_display_settings(context=context, scene=scene)
+        self.note_display_on_last_tracks_update = (middle_c_id, use_flats)
         for track in self.midi_data.tracks:
             if len(track.notes) > 0:
                 track_name = MidiDataUtil.get_unique_name(track.name, tracks)
                 notes_pitches_set = {note.pitch for note in track.notes}
                 note_pitches_ordered = sorted(notes_pitches_set)
                 self.notes_list_dict[track_name] = [(PitchUtils.note_id_from_pitch(pitch),
-                                                     PitchUtils.note_display_from_pitch(pitch, self.middle_c_id),
-                                                     PitchUtils.note_description_from_pitch(pitch, self.middle_c_id),
+                                                     PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats),
+                                                     PitchUtils.note_description_from_pitch(pitch, middle_c_id,
+                                                                                            use_flats),
                                                      pitch)
                                                     for pitch in note_pitches_ordered]
                 cc_numbers = sorted(
@@ -358,8 +361,8 @@ class LoadedMidiData:
             self.update_midi_file(self.get_midi_data_property(context).midi_file, False, context=context,
                                   called_on_script_reload=True)
             self.__create_track_list(context=context)
-        elif self.middle_c_on_last_tracks_update != self.get_middle_c_id(context):
-            # middle c changed, update display
+        elif self.note_display_on_last_tracks_update != self.__note_display_settings(context):
+            # middle c or accidentals changed, update display
             self.__create_track_list(context=context)
         return self.track_list
 
@@ -405,22 +408,24 @@ class LoadedMidiData:
             self.instruments_list, midi_data_property.instruments, i18n.get_key(i18n.NO_INSTRUMENT_SELECTED))
         return self.instruments_list
 
-    def get_instrument_notes(self, instrument_property, store_and_return_list):
+    def get_instrument_notes(self, instrument_property, store_and_return_list, context=None):
         """
         :param instrument_property the property for the instrument to get the notes from
         :param store_and_return_list lambda that stores the notes to a field in this LoadedMidiData instance
         and returns the stored list
+        :param context: context used to read note display settings when they have not been cached yet
         :return: list of notes for the instrument's selected_note_id EnumProperty (where enum property id is note pitch)
         """
         new_notes_list = []
         if instrument_property is None:
             return store_and_return_list(self, new_notes_list)
 
+        middle_c_id, use_flats = self.__note_display_settings(context)
         instrument_notes_action_dictionary = {}
         for x in instrument_property.notes:
             instrument_notes_action_dictionary[x.note_id] = x.actions
         for pitch in range(128):
-            note_display = PitchUtils.note_display_from_pitch(pitch, self.middle_c_id)
+            note_display = PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats)
             append_to_note = ""
             append_to_description = ""
             if pitch in instrument_notes_action_dictionary:
@@ -434,20 +439,22 @@ class LoadedMidiData:
                     append_to_note = append_to_note + " !"
                     append_to_description = append_to_description + "\n! " + i18n.get_key(
                         i18n.ACTIONS_MISSING_OBJECT_OR_ACTION)
-            note_description = PitchUtils.note_description_from_pitch(pitch, self.middle_c_id)
+            note_description = PitchUtils.note_description_from_pitch(pitch, middle_c_id, use_flats)
             new_notes_list.append((str(pitch), note_display + append_to_note,
                                    note_description + append_to_description, pitch))
 
         return store_and_return_list(self, new_notes_list)
 
-    def get_all_notes_list(self):
+    def get_all_notes_list(self, context=None):
         """
+        :param context: context used to read note display settings when they have not been cached yet
         :return: a list of notes to select (all pitches 0  to 127)
         """
         self.all_notes_list = []
+        middle_c_id, use_flats = self.__note_display_settings(context)
         for pitch in range(128):
-            note_display = PitchUtils.note_display_from_pitch(pitch, self.middle_c_id)
-            note_description = PitchUtils.note_description_from_pitch(pitch, self.middle_c_id)
+            note_display = PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats)
+            note_description = PitchUtils.note_description_from_pitch(pitch, middle_c_id, use_flats)
             self.all_notes_list.append((str(pitch), note_display, note_description, pitch))
 
         return self.all_notes_list
@@ -509,12 +516,15 @@ class LoadedMidiData:
         :param context the context
         :return: list of all notes (pitches 0 - 127) as enum properties (where enum property id is note id)
         """
-        if self.get_middle_c_id(context) != self.middle_c_on_last_all_notes_update:
+        display_settings = self.__note_display_settings(context)
+        if display_settings != self.note_display_on_last_all_notes_update:
+            self.all_notes = []
             self.all_notes_for_pitch_filter = []
-            self.middle_c_on_last_all_notes_update = self.get_middle_c_id(context)
+            self.note_display_on_last_all_notes_update = display_settings
+            middle_c_id, use_flats = display_settings
             for pitch in range(128):
-                note_display = PitchUtils.note_display_from_pitch(pitch, self.middle_c_id)
-                note_description = PitchUtils.note_description_from_pitch(pitch, self.middle_c_id)
+                note_display = PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats)
+                note_description = PitchUtils.note_description_from_pitch(pitch, middle_c_id, use_flats)
                 note_enum = (PitchUtils.note_id_from_pitch(pitch), note_display, note_description)
                 self.all_notes.append(note_enum)
                 self.all_notes_for_pitch_filter.append(note_enum)
@@ -531,6 +541,22 @@ class LoadedMidiData:
         if self.middle_c_id is None:
             self.middle_c_id = self.get_midi_data_property(context=context, scene=scene).middle_c_note
         return self.middle_c_id
+
+    def     get_display_flats(self, context=None, scene=None) -> bool:
+        """
+        :param context: context to get the midi data property from
+        :param scene: scene to get the midi data property from, only used if context is None
+        :return: True when note names should be displayed with flats
+        """
+        if self.display_flats is None:
+            self.display_flats = self.get_midi_data_property(context=context, scene=scene).note_accidentals == "flats"
+        return self.display_flats
+
+    def __note_display_settings(self, context=None, scene=None):
+        """
+        :return: (middle c note id, display flats) used to build note names
+        """
+        return self.get_middle_c_id(context=context, scene=scene), self.get_display_flats(context=context, scene=scene)
 
     def selected_instrument(self, context):
         """

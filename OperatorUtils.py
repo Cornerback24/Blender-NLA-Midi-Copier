@@ -50,6 +50,7 @@ class NLA_MIDI_COPIER_OT_copy_midi_file_data(bpy.types.Operator):
         midi_data_property_to = midi_data.get_midi_data_property(self.properties.copy_to_data_type, context)
         midi_data_property_to.midi_frame_start = midi_data_property_from.midi_frame_start
         midi_data_property_to.middle_c_note = midi_data_property_from.middle_c_note
+        midi_data_property_to.note_accidentals = midi_data_property_from.note_accidentals
 
         tempo_settings_from = midi_data_property_from.tempo_settings
         tempo_settings_to = midi_data_property_to.tempo_settings
@@ -74,7 +75,8 @@ class NLA_MIDI_COPIER_OT_copy_midi_file_data(bpy.types.Operator):
 
         if midi_data_property_1.midi_file != midi_data_property_2.midi_file or \
                 midi_data_property_1.midi_frame_start != midi_data_property_2.midi_frame_start or \
-                midi_data_property_1.middle_c_note != midi_data_property_2.middle_c_note:
+                midi_data_property_1.middle_c_note != midi_data_property_2.middle_c_note or \
+                midi_data_property_1.note_accidentals != midi_data_property_2.note_accidentals:
             return False
 
         tempo_settings_1 = midi_data_property_1.tempo_settings
