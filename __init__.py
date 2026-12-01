@@ -135,12 +135,12 @@ from .OtherToolsModule import NLA_MIDI_COPIER_OT_generate_transitions_operator, 
     NLA_MIDI_COPIER_OT_delete_transitions_operator
 from .MidiPanelModule import NLA_MIDI_COPIER_PT_midi_panel, NLA_MIDI_COPIER_PT_midi_instrument_panel, \
     NLA_MIDI_COPIER_PT_quick_copy_panel, NLA_MIDI_COPIER_PT_midi_settings_panel, \
-    NLA_MIDI_COPIER_PT_other_tools_panel, MIDI_TRACK_PROPERTIES_UL_list
+    NLA_MIDI_COPIER_PT_other_tools_panel, MIDI_TRACK_PROPERTIES_UL_list, MIDI_NOTE_NAME_PROPERTIES_UL_list
 from .GraphEditorMidiPanelModule import NLA_MIDI_COPIER_PT_graph_editor_midi_panel, \
     NLA_MIDI_COPIER_PT_graph_editor_midi_settings_panel
 from .DopeSheetMidiPanelModule import NLA_MIDI_COPIER_PT_dope_sheet_midi_panel, \
     NLA_MIDI_COPIER_PT_dope_sheet_midi_settings_panel
-from .MidiPropertiesModule import MidiTrackProperty, MidiPropertyGroup, NoteActionProperty, InstrumentNoteProperty, \
+from .MidiPropertiesModule import MidiTrackProperty, MidiNoteNameProperty, MidiPropertyGroup, NoteActionProperty, InstrumentNoteProperty, \
     InstrumentProperty, NoteFilterGroup, NoteFilterProperty, \
     GenericNoteFilterProperty, GenericNoteFilterGroup, NoteFilterPreset, \
     BulkCopyPropertyGroup, TempoPropertyGroup, \
@@ -184,9 +184,9 @@ classes = [
     NLA_MIDI_COPIER_OT_add_note_filter_preset, NLA_MIDI_COPIER_OT_save_note_filter_preset,
     NLA_MIDI_COPIER_OT_delete_note_filter_preset,
     NLA_MIDI_COPIER_OT_no_op, NLA_MIDI_COPIER_OT_copy_midi_file_data,
-    TempoPropertyGroup, MidiCopierVersion, MidiTrackProperty,
+    TempoPropertyGroup, MidiCopierVersion, MidiNoteNameProperty, MidiTrackProperty,
     KeyframeProperties, OtherToolsPropertyGroup, MidiPropertyGroup, MidiDataCommon,
-    MIDI_TRACK_PROPERTIES_UL_list, NLA_MIDI_COPIER_PT_midi_panel, MidiFileSelector,
+    MIDI_TRACK_PROPERTIES_UL_list, MIDI_NOTE_NAME_PROPERTIES_UL_list, NLA_MIDI_COPIER_PT_midi_panel, MidiFileSelector,
     NLA_MIDI_COPIER_OT_generate_transitions_operator, NLA_MIDI_COPIER_OT_delete_transitions_operator,
     NLA_MIDI_COPIER_PT_midi_instrument_panel, NLA_MIDI_COPIER_PT_quick_copy_panel,
     NLA_MIDI_COPIER_PT_midi_settings_panel, NLA_MIDI_COPIER_PT_other_tools_panel]

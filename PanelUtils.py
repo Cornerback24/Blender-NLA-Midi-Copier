@@ -61,6 +61,22 @@ def draw_common_midi_settings(parent_layout, context, midi_data_type: int):
         selected = midi_data_property.midi_track_properties[midi_data_property.midi_track_property_index]
         col.prop(selected, "displayed_track_name")
 
+        col.separator()
+        displayed_track_name = selected.displayed_track_name if selected.displayed_track_name else selected.midi_track_name
+        col.label(text=i18n.get_label(i18n.concat(i18n.MIDI_NOTES_FOR, displayed_track_name)))
+        note_names_row = parent_layout.row()
+        note_col = note_names_row.column(align=True)
+        note_col.template_list("MIDI_NOTE_NAME_PROPERTIES_UL_list", "", selected,
+                               "note_name_properties",
+                               selected, "note_name_property_index")
+        if len(selected.note_name_properties) > 0 and \
+                (0 <= selected.note_name_property_index < len(selected.note_name_properties)):
+            selected_note = selected.note_name_properties[selected.note_name_property_index]
+            note_col.prop(selected_note, "displayed_note_name")
+    else:
+        col.separator()
+        col.label(text=i18n.get_label(i18n.MIDI_NOTES_NO_TRACK_SELECTED))
+
 
 def draw_expand_handle(parent: bpy.types.UILayout, text: str, object_with_expand_property, expand_property_field: str):
     """
