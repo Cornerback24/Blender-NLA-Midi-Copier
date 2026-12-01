@@ -62,11 +62,26 @@ class NLA_MIDI_COPIER_OT_copy_midi_file_data(bpy.types.Operator):
         midi_track_properties_from = midi_data_property_from.midi_track_properties
         midi_track_properties_to = midi_data_property_to.midi_track_properties
         midi_track_properties_to.clear()
-        for midi_track_property_from in midi_track_properties_from:
-            midi_track_property_to = midi_track_properties_to.add()
-            midi_track_property_to.midi_data_type = self.copy_to_data_type
-            midi_track_property_to.midi_track_name = midi_track_property_from.midi_track_name
-            midi_track_property_to.displayed_track_name = midi_track_property_from.displayed_track_name
+        loaded_midi_data_to = midi_data.get_midi_data(self.copy_to_data_type, context)
+        # Setting a track name rebuilds note entries. Skip per-note rebuilds until the copied names are in place.
+        loaded_midi_data_to.skip_note_name_update = True
+        try:
+            for midi_track_property_from in midi_track_properties_from:
+                midi_track_property_to = midi_track_properties_to.add()
+                midi_track_property_to.midi_data_type = self.copy_to_data_type
+                midi_track_property_to.midi_track_name = midi_track_property_from.midi_track_name
+                midi_track_property_to.displayed_track_name = midi_track_property_from.displayed_track_name
+                existing_notes = {note.note_pitch: note for note in midi_track_property_to.note_name_properties}
+                for note_name_from in midi_track_property_from.note_name_properties:
+                    note_name_to = existing_notes.get(note_name_from.note_pitch)
+                    if note_name_to is None:
+                        note_name_to = midi_track_property_to.note_name_properties.add()
+                        note_name_to.midi_data_type = self.copy_to_data_type
+                        note_name_to.note_pitch = note_name_from.note_pitch
+                    note_name_to.displayed_note_name = note_name_from.displayed_note_name
+        finally:
+            loaded_midi_data_to.skip_note_name_update = False
+        loaded_midi_data_to.update_note_names(context)
 
     @staticmethod
     def compare_midi_file_data(context, data_type_1, data_type_2) -> bool:
@@ -93,7 +108,20 @@ class NLA_MIDI_COPIER_OT_copy_midi_file_data(bpy.types.Operator):
             return False
         for (midi_track_property_1, midi_track_property_2) in zip(midi_track_properties_1, midi_track_properties_2):
             if midi_track_property_1.midi_track_name != midi_track_property_2.midi_track_name or \
-                    midi_track_property_1.displayed_track_name != midi_track_property_2.displayed_track_name:
+                    midi_track_property_1.displayed_track_name != midi_track_property_2.displayed_track_name or \
+                    not NLA_MIDI_COPIER_OT_copy_midi_file_data.__note_names_match(midi_track_property_1,
+                                                                                  midi_track_property_2):
+                return False
+        return True
+
+    @staticmethod
+    def __note_names_match(track_property_1, track_property_2) -> bool:
+        notes_1 = track_property_1.note_name_properties
+        notes_2 = track_property_2.note_name_properties
+        if len(notes_1) != len(notes_2):
+            return False
+        for note_1, note_2 in zip(notes_1, notes_2):
+            if note_1.note_pitch != note_2.note_pitch or note_1.displayed_note_name != note_2.displayed_note_name:
                 return False
         return True
 

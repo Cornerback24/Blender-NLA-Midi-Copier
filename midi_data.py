@@ -229,6 +229,8 @@ class LoadedMidiData:
         self.note_display_on_last_tracks_update = None
         # (middle c, display flats) when the list of all notes was updated last
         self.note_display_on_last_all_notes_update = None
+        # True while note-name properties are being created, so their update callback does not rebuild tracks
+        self.skip_note_name_update = False
         self.get_midi_data_property_from_scene = get_midi_data_property_from_scene
         self.ms_per_tick = None  # ms per tick, used if not using file tempo
         self.use_file_tempo = True  # whether to use the file tempo or the tempo property
@@ -306,17 +308,22 @@ class LoadedMidiData:
         self.track_list = []
         middle_c_id, use_flats = self.__note_display_settings(context=context, scene=scene)
         self.note_display_on_last_tracks_update = (middle_c_id, use_flats)
+        displayed_track_names = self.get_midi_data_property(context=context, scene=scene).midi_track_properties
+        existing_track_name_overrides = {x.midi_track_name: x.displayed_track_name for x in
+                                         displayed_track_names}
+        existing_note_name_overrides = {
+            track_property.midi_track_name: {
+                item.note_pitch: item.displayed_note_name for item in track_property.note_name_properties
+            }
+            for track_property in displayed_track_names
+        }
+        track_note_pitches = {}
         for track in self.midi_data.tracks:
             if len(track.notes) > 0:
                 track_name = MidiDataUtil.get_unique_name(track.name, tracks)
                 notes_pitches_set = {note.pitch for note in track.notes}
                 note_pitches_ordered = sorted(notes_pitches_set)
-                self.notes_list_dict[track_name] = [(PitchUtils.note_id_from_pitch(pitch),
-                                                     PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats),
-                                                     PitchUtils.note_description_from_pitch(pitch, middle_c_id,
-                                                                                            use_flats),
-                                                     pitch)
-                                                    for pitch in note_pitches_ordered]
+                track_note_pitches[track_name] = note_pitches_ordered
                 cc_numbers = sorted(
                     {event.controller_type for event in track.events if isinstance(event, ControllerEvent)})
                 self.cc_data_list_dict[track_name] = [(str(cc_number),
@@ -326,9 +333,6 @@ class LoadedMidiData:
                 tracks.append(track_name)
                 self.tracks_dict[track_name] = track
         tracks.sort()
-        displayed_track_names = self.get_midi_data_property(context=context, scene=scene).midi_track_properties
-        existing_track_name_overrides = {x.midi_track_name: x.displayed_track_name for x in
-                                         displayed_track_names}
 
         if reload_names_from_file:
             # create track name properties to match the midi file, keep any existing that match
@@ -343,6 +347,77 @@ class LoadedMidiData:
         self.track_list = [(x, __displayed_track_name(existing_track_name_overrides, x), x, tracks.index(x)) for x in
                            tracks]
         self.track_list.sort(key=lambda x: x[1].lower())
+        # Assigning displayed_track_name above rebuilds this list before the saved note names are copied back.
+        # Restore names after that, then build the note dropdowns from the restored properties.
+        self.__sync_note_name_properties(displayed_track_names, track_note_pitches, existing_note_name_overrides,
+                                         restore_saved_names=reload_names_from_file)
+        self.notes_list_dict = {}
+        for track_name, note_pitches_ordered in track_note_pitches.items():
+            note_name_overrides = self.get_note_name_overrides(track_name, context=context, scene=scene)
+            self.notes_list_dict[track_name] = [
+                (PitchUtils.note_id_from_pitch(pitch),
+                 self.get_displayed_note_label(pitch, middle_c_id, use_flats, note_name_overrides),
+                 self.get_displayed_note_description(pitch, middle_c_id, use_flats, note_name_overrides),
+                 pitch)
+                for pitch in note_pitches_ordered]
+
+    def __sync_note_name_properties(self, displayed_track_names, track_note_pitches, existing_note_name_overrides,
+                                    restore_saved_names: bool):
+        """
+        Ensure each track has an editable name entry for every pitch on that track.
+        Saved custom names are applied to new entries. On a file reload they are also copied onto entries that a
+        nested track-list rebuild already created.
+        """
+        previous_skip = self.skip_note_name_update
+        self.skip_note_name_update = True
+        try:
+            for track_property in displayed_track_names:
+                pitches = track_note_pitches.get(track_property.midi_track_name, [])
+                saved_names = existing_note_name_overrides.get(track_property.midi_track_name, {})
+                existing_notes = {item.note_pitch: item for item in track_property.note_name_properties}
+                for pitch in pitches:
+                    saved_name = saved_names.get(pitch, "")
+                    note_property = existing_notes.get(pitch)
+                    if note_property is None:
+                        note_property = track_property.note_name_properties.add()
+                        note_property.note_pitch = pitch
+                        note_property.midi_data_type = self.midi_data_type
+                        if saved_name:
+                            note_property.displayed_note_name = saved_name
+                    elif restore_saved_names and note_property.displayed_note_name != saved_name:
+                        note_property.displayed_note_name = saved_name
+        finally:
+            self.skip_note_name_update = previous_skip
+
+    def get_note_name_overrides(self, track_name: str, context=None, scene=None):
+        if not track_name:
+            return {}
+        midi_property = self.get_midi_data_property(context=context, scene=scene)
+        for track_property in midi_property.midi_track_properties:
+            if track_property.midi_track_name == track_name:
+                return {item.note_pitch: item.displayed_note_name.strip()
+                        for item in track_property.note_name_properties
+                        if item.displayed_note_name.strip()}
+        return {}
+
+    def get_displayed_note_label(self, pitch: int, middle_c_id: str, use_flats: bool, overrides=None) -> str:
+        default_name = PitchUtils.note_display_from_pitch(pitch, middle_c_id, use_flats)
+        overrides = overrides or {}
+        custom_name = overrides.get(pitch, "")
+        return i18n.concat(default_name, i18n.parenthetical(custom_name)) if custom_name else default_name
+
+    def get_displayed_note_description(self, pitch: int, middle_c_id: str, use_flats: bool, overrides=None) -> str:
+        description = PitchUtils.note_description_from_pitch(pitch, middle_c_id, use_flats)
+        overrides = overrides or {}
+        custom_name = overrides.get(pitch, "")
+        if custom_name:
+            return i18n.concat(description, i18n.parenthetical(custom_name))
+        return description
+
+    def update_note_names(self, context):
+        if self.skip_note_name_update:
+            return
+        self.__create_track_list(context=context)
 
     def get_displayed_track_name(self, track_name: str) -> str:
         for track_enum in self.track_list:
@@ -421,6 +496,7 @@ class LoadedMidiData:
             return store_and_return_list(self, new_notes_list)
 
         middle_c_id, use_flats = self.__note_display_settings(context)
+        note_name_overrides = self.get_note_name_overrides(instrument_property.selected_midi_track, context=context)
         instrument_notes_action_dictionary = {}
         for x in instrument_property.notes:
             instrument_notes_action_dictionary[x.note_id] = x.actions
@@ -439,9 +515,14 @@ class LoadedMidiData:
                     append_to_note = append_to_note + " !"
                     append_to_description = append_to_description + "\n! " + i18n.get_key(
                         i18n.ACTIONS_MISSING_OBJECT_OR_ACTION)
+            note_label = note_display + append_to_note
+            custom_name = note_name_overrides.get(pitch, "")
+            if custom_name:
+                note_label = i18n.concat(note_label, i18n.parenthetical(custom_name))
             note_description = PitchUtils.note_description_from_pitch(pitch, middle_c_id, use_flats)
-            new_notes_list.append((str(pitch), note_display + append_to_note,
-                                   note_description + append_to_description, pitch))
+            if custom_name:
+                note_description = i18n.concat(note_description, i18n.parenthetical(custom_name))
+            new_notes_list.append((str(pitch), note_label, note_description + append_to_description, pitch))
 
         return store_and_return_list(self, new_notes_list)
 

@@ -424,6 +424,10 @@ def on_track_name_updated(track_property_group, context):
     midi_data.get_midi_data(track_property_group.midi_data_type, context).update_track_names(context)
 
 
+def on_note_name_updated(note_property_group, context):
+    midi_data.get_midi_data(note_property_group.midi_data_type, context).update_note_names(context)
+
+
 def update_notes_list(midi_property_group, context):
     if get_notes_for_copy_panel(midi_property_group, context):
         # update the note for copying to an instrument in the quick copy tools panel to match
@@ -543,6 +547,14 @@ class TempoPropertyGroup(PropertyGroup, TempoPropertyBase):
     data_type = MidiDataType.NLA
 
 
+class MidiNoteNameProperty(PropertyGroup):
+    midi_data_type: IntProperty(name="MidiDataType")
+    note_pitch: IntProperty(name=i18n.get_key(i18n.MIDI_NOTE), min=0, max=127)
+    displayed_note_name: StringProperty(name=i18n.get_key(i18n.DISPLAYED_NAME),
+                                        description=i18n.get_key(i18n.DISPLAYED_NOTE_NAME_DESCRIPTION),
+                                        update=on_note_name_updated)
+
+
 class MidiTrackProperty(PropertyGroup):
     midi_data_type: IntProperty(name="MidiDataType")
     midi_track_name: StringProperty(name=i18n.get_key(i18n.MIDI_TRACK),
@@ -550,6 +562,9 @@ class MidiTrackProperty(PropertyGroup):
     displayed_track_name: StringProperty(name=i18n.get_key(i18n.DISPLAYED_NAME),
                                          description=i18n.get_key(i18n.DISPLAYED_TRACK_NAME_DESCRIPTION),
                                          update=on_track_name_updated)
+    note_name_properties: CollectionProperty(type=MidiNoteNameProperty,
+                                             name=i18n.get_key(i18n.DISPLAYED_NOTE_NAMES))
+    note_name_property_index: IntProperty()
 
 
 class MidiPropertyBase:
