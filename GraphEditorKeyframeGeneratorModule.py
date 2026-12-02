@@ -281,6 +281,10 @@ class NLA_MIDI_COPIER_OT_graph_editor_keyframe_generator(bpy.types.Operator, Ope
 
         graph_editor_note_action_property = loaded_midi_data.selected_note_action_property(context)
         keyframe_generator_property = graph_editor_note_action_property.keyframe_generators[0]
+        # Sync the unit type in case a sync from the panel's draw timer has not happened
+        # This does not override a user selectetd unit type because it checks unit_type_synced_selection
+        GraphEditorMidiPropertiesModule.sync_unit_type_from_fcurves(
+            keyframe_generator_property, context.selected_editable_fcurves)
 
         note_collection = get_note_collection(loaded_midi_data, context, graph_editor_note_action_property,
                                               keyframe_generator_property)

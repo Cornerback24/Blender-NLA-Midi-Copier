@@ -43,6 +43,9 @@ class NLA_MIDI_COPIER_PT_graph_editor_midi_panel(bpy.types.Panel):
         left, right, data_path_row = PanelUtils.split_row(col, .2)
         right.enabled = False
         fcurves = context.selected_editable_fcurves
+        # Sync the unit type to the selected F-Curves. Properties cannot be changed during draw, so this
+        # will check if the selected F-Curves have changed and if so do a unit type sync on a timer 
+        GraphEditorMidiPropertiesModule.schedule_unit_type_sync(context.scene, fcurves)
         if len(fcurves) == 1:
             # label instead of text argument so that label is not greyed out
             left.label(text=i18n.get_label(i18n.SELECTED_F_CURVE))
