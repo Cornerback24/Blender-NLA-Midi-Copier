@@ -274,6 +274,7 @@ def register():
 
 
 def unregister():
+    GraphEditorMidiPropertiesModule.unregister_unit_type_sync_timer()
     del bpy.types.Scene.nla_midi_copier_main_property_group
     for clazz in reversed(classes):
         bpy.utils.unregister_class(clazz)
