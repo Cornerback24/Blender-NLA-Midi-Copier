@@ -1,3 +1,7 @@
+- 1.3.0 2026-12-1
+  * Add ability to rename notes
+  * Add ability to show flats instead of sharps
+  * Add auto selection of the unit type in the graph editor based on the selected F-curves 
 - 1.2.1 2026-10-26
   * Fix deleting source keyframes in the Dope Sheet after copying keyframes
   * Fix copying actions to Grease Pencil data type
